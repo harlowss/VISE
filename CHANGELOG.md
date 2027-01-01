@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- **Compass example (`scripts/examples/compass_hud.luau`):** a horizontal compass that follows the camera, with 6 themes, free placement and opacity.
+
 ## [1.2.6] - 2027-01-01
 
 [Full release notes](docs/releases/v1.2.6.md)
