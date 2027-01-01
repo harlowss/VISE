@@ -15463,6 +15463,38 @@ void test_save_warning_settings_row() {
     CHECK(warning_again->choice_index == save_warning_mode_index(SaveWarningMode::Always));
 }
 
+void test_flight_keys_rows() {
+    using namespace vise_menu;
+
+    Trainer trainer{};
+    // One shared choice on the noclip page and on both freecam pages.
+    for (const char* id : {"self", "camera", "camera_freecam"}) {
+        const MenuPage page = trainer.build_page(id);
+        const MenuRow* found = nullptr;
+        for (const auto& row : page.rows) {
+            if (row.label == "Flight Keys") {
+                found = &row;
+            }
+        }
+        CHECK(found != nullptr);
+        if (found == nullptr) {
+            continue;
+        }
+        CHECK(found->kind == RowKind::Choice);
+        CHECK(found->choices.size() == static_cast<std::size_t>(FlightKeys::Count));
+        CHECK(found->choices[2] == "ZQSD (AZERTY)");
+        if (std::string_view(id) == "self") {
+            CHECK(found->choice_index == static_cast<int>(FlightKeys::Auto));
+            found->on_choice(static_cast<int>(FlightKeys::Azerty));
+        } else {
+            CHECK(found->choice_index == static_cast<int>(FlightKeys::Azerty));
+        }
+        if (std::string_view(id) == "camera_freecam") {
+            found->on_choice(static_cast<int>(FlightKeys::Auto));
+        }
+    }
+}
+
 void test_core_stats_attribute_routes() {
     using namespace vise_menu;
     namespace hash = natives::hash;
@@ -20710,6 +20742,7 @@ int main() {
     g_failures += run_hover_preview_tests();
     test_save_protection_warning();
     test_save_warning_settings_row();
+    test_flight_keys_rows();
     test_training_and_sandbox_pages();
     test_core_stats_attribute_routes();
     test_menu_audit_fixes();

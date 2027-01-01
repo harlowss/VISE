@@ -11,6 +11,7 @@
 #include "first_person_controller.hpp"
 #include "freecam_photo.hpp"
 #include "input_nav.hpp"
+#include "keyboard_layout.hpp"
 #include "leonida_landmarks.hpp"
 #include "loadout_presets.hpp"
 #include "luau_script_manager.hpp"
@@ -7132,6 +7133,62 @@ void test_animal_controls_logic() {
     CHECK(i18n.translate("This animal needs water") == "这种动物需要待在水里");
 }
 
+void test_flight_key_layouts() {
+    using namespace vise_menu;
+    // What MapVirtualKeyEx(scan, MAPVK_VSC_TO_VK) answers on each layout.
+    const auto qwerty = [](unsigned scan) -> unsigned {
+        switch (scan) {
+            case 0x10u: return 'Q'; case 0x11u: return 'W'; case 0x12u: return 'E';
+            case 0x1Eu: return 'A'; case 0x1Fu: return 'S'; case 0x20u: return 'D';
+            case 0x2Cu: return 'Z'; case 0x2Du: return 'X'; default: return 0u;
+        }
+    };
+    const auto azerty = [&](unsigned scan) -> unsigned {
+        switch (scan) {
+            case 0x10u: return 'A'; case 0x11u: return 'Z'; case 0x1Eu: return 'Q';
+            case 0x2Cu: return 'W'; default: return qwerty(scan);
+        }
+    };
+    for (const char key : {'W', 'A', 'S', 'D', 'Q', 'E', 'Z', 'X'}) {
+        CHECK(layout_vk(key, qwerty) == key);
+    }
+    CHECK(layout_vk('W', azerty) == 'Z');
+    CHECK(layout_vk('A', azerty) == 'Q');
+    CHECK(layout_vk('S', azerty) == 'S');
+    CHECK(layout_vk('D', azerty) == 'D');
+    CHECK(layout_vk('Q', azerty) == 'A');
+    CHECK(layout_vk('Z', azerty) == 'W');
+    // Other keys (Space, Shift, the look keys) and layouts with no answer are left alone.
+    CHECK(layout_vk(0x20, azerty) == 0x20);
+    CHECK(layout_vk('R', azerty) == 'R');
+    CHECK(layout_vk('W', [](unsigned) { return 0u; }) == 'W');
+
+    // The menu choice wins over the keyboard; Auto follows it.
+    CHECK(flight_keys_vk(FlightKeys::Auto, 'W', azerty) == 'Z');
+    CHECK(flight_keys_vk(FlightKeys::Qwerty, 'W', azerty) == 'W');
+    CHECK(flight_keys_vk(FlightKeys::Azerty, 'W', qwerty) == 'Z');
+    CHECK(flight_keys_vk(FlightKeys::Azerty, 'A', qwerty) == 'Q');
+    CHECK(flight_keys_vk(FlightKeys::Azerty, 'Q', qwerty) == 'A');
+    CHECK(flight_keys_vk(FlightKeys::Azerty, 'Z', qwerty) == 'W');
+    CHECK(flight_keys_vk(FlightKeys::Azerty, 'S', qwerty) == 'S');
+    CHECK(flight_keys_vk(FlightKeys::Qwertz, 'Z', qwerty) == 'Y');
+    CHECK(flight_keys_vk(FlightKeys::Qwertz, 'W', qwerty) == 'W');
+    CHECK(sanitize_flight_keys(99) == FlightKeys::Auto);
+    CHECK(sanitize_flight_keys(-1) == FlightKeys::Auto);
+
+    // Saved with the profile; an older profile without it stays on Auto.
+    MenuProfileData profile{};
+    CHECK(MenuSettingsStore::parse_json("{\"version\":1,\"tuning\":{\"noclip_speed\":50.0}}", profile));
+    CHECK(profile.prefs.flight_keys == 0);
+    profile.prefs.flight_keys = static_cast<int>(FlightKeys::Azerty);
+    MenuProfileData loaded{};
+    ScopedTempDir tmp("flight_keys");
+    MenuSettingsStore store(tmp.path / "vise-menu-settings.json");
+    store.set_data(profile);
+    CHECK(MenuSettingsStore::parse_json(store.serialize_json(), loaded));
+    CHECK(loaded.prefs.flight_keys == static_cast<int>(FlightKeys::Azerty));
+}
+
 void test_npc_spawner_zh_cn_i18n() {
     using namespace vise_menu;
     MenuI18n i18n;
@@ -7594,6 +7651,7 @@ int main() {
     test_animal_controls_logic();
     test_npc_spawner_zh_cn_i18n();
     test_zh_cn_override_prefix_precedence_and_v101_i18n();
+    test_flight_key_layouts();
 
     if (g_failures != 0) {
         std::fprintf(stderr, "vise_menu_portable_tests: %d failure(s)\n", g_failures);
