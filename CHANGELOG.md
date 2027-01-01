@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- **Dashboard example (`scripts/examples/dashboard_hud.luau`):** a realistic speedometer, rev counter and turbo gauge in cars and a flight panel in planes and helicopters. 15 themes, two of them drawn with pictures and showing the real fuel level, turn signals and warning lights, with a live preview picker, free placement, opacity and start-up / shut-down effects.
+
 ## [1.2.6] - 2027-01-01
 
 [Full release notes](docs/releases/v1.2.6.md)
