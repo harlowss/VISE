@@ -153,6 +153,19 @@ if(BUILD_TESTING AND TARGET vise_luau_plugin)
     )
     set_tests_properties(vise.offline.luau_example.supercar_speedo PROPERTIES TIMEOUT 60)
 
+    # scripts/examples/compass_hud.luau against a fake camera.
+    set(_vise_compass_hud_dir "${CMAKE_CURRENT_BINARY_DIR}/compass_hud")
+    file(COPY "${PROJECT_SOURCE_DIR}/tests/luau-lib/compass_hud/" DESTINATION "${_vise_compass_hud_dir}")
+    configure_file("${PROJECT_SOURCE_DIR}/scripts/examples/compass_hud.luau"
+        "${_vise_compass_hud_dir}/compass_hud.luau" COPYONLY)
+    add_test(
+        NAME vise.offline.luau_example.compass_hud
+        COMMAND "$<TARGET_FILE:vise_mod_test>" "${_vise_compass_hud_dir}"
+            --lib "${PROJECT_SOURCE_DIR}/scripts/lib"
+            --natives "${PROJECT_SOURCE_DIR}/profiles/natives.1.0.2.1.json"
+    )
+    set_tests_properties(vise.offline.luau_example.compass_hud PROPERTIES TIMEOUT 60)
+
     add_test(
         NAME vise.offline.luau_lib.devbridge_shop
         COMMAND "$<TARGET_FILE:vise_mod_test>"
