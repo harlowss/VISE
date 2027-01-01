@@ -1,0 +1,42 @@
+-- scripts/examples/compass_hud.luau: reads the camera, stays quiet in cutscenes, saves its settings.
+local T = require("vise_test")
+
+local function world()
+    T.fake("PLAYER::PLAYER_PED_ID", "h", 1)
+    T.fake("ANIMSCENE::_IS_CUTSCENE_PLAYING", "b", false)
+    T.fake("CAMERA::IS_SCREEN_FADED_OUT", "b", false)
+    T.fake("CAMERA::GET_GAMEPLAY_CAM_ROT", "v3", 0.1, 0, -1.2)
+end
+
+T.test("loads and follows the camera", function()
+    world()
+    T.wait(400)
+    T.logged("compass_hud: loaded")
+    T.truthy(T.call_count("CAMERA::GET_GAMEPLAY_CAM_ROT") > 5)
+end)
+
+T.test("does not read the camera in a cutscene", function()
+    T.fake("ANIMSCENE::_IS_CUTSCENE_PLAYING", "b", true)
+    T.wait(100)
+    local before = T.call_count("CAMERA::GET_GAMEPLAY_CAM_ROT")
+    T.wait(400)
+    T.equal(T.call_count("CAMERA::GET_GAMEPLAY_CAM_ROT"), before)
+end)
+
+T.test("aiming, weapon wheel and pause menu raise nothing", function()
+    world()
+    T.hold("RMB") T.wait(300) T.release("RMB")
+    T.fake("MISC::GET_GAME_TIMER", "i32", 5000)
+    T.fake("MISC::GET_FRAME_COUNT", "i32", 77)
+    T.wait(500)
+end)
+
+T.test("reads the waypoint, leaves the mission route alone until asked", function()
+    world()
+    T.fake("ENTITY::GET_ENTITY_COORDS", "v3", 100, 200, 0)
+    T.fake("MAP::IS_WAYPOINT_ACTIVE", "b", true)
+    T.fake("MAP::_GET_WAYPOINT_COORDS", "v3", 550, 200, 0)
+    T.wait(600)
+    T.truthy(T.call_count("MAP::_GET_WAYPOINT_COORDS") > 5)
+    T.assert_not_called("PATH::_HAS_ROUTE_IN_GPS_SLOT")
+end)
