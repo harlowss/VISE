@@ -35,7 +35,7 @@ later tick to check the host's menu state.
 | `Enter` / `Numpad 5` | Activate / Toggle / Enter submenu |
 | `Backspace` / `Numpad 0` | Back / Close menu |
 | `F6` | Quick Teleport to active map waypoint |
-| `W A S D` / `Space` / `Ctrl` / `Shift` / `Alt` | Noclip or Freecam flight (works even while menu is open) |
+| `W A S D` / `Space` / `Ctrl` / `Shift` / `Alt` | Noclip or Freecam flight (works even while menu is open). The letters follow your keyboard, or the `Flight Keys` choice (Auto, WASD, ZQSD, QWERTZ) |
 | `I J K L` / `Q E` / `R` | Freecam pitch/yaw look, roll tilt, and level horizon |
 | `E` (in vehicle) | Horn Boost when enabled |
 | `Ctrl+K` (menu open) | Bind the highlighted row to a key |
