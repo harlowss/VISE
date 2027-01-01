@@ -1375,6 +1375,7 @@ private:
     void apply_self_tick(vise::NativeHandle ped, double dt);
     void apply_animal_controls_tick(vise::NativeHandle ped, bool in_vehicle, bool noclip, bool freecam);
     void add_animal_control_rows(MenuPage& page);
+    [[nodiscard]] MenuRow make_flight_keys_choice();
     void refresh_animal_classification(vise::NativeHandle ped);
     void poll_quick_hotkeys();
     void poll_quick_hotkeys_with_state(bool foreground,

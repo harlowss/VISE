@@ -1,6 +1,7 @@
 #pragma once
 
 #include "input_nav.hpp"
+#include "keyboard_layout.hpp"
 #include "leonida_landmarks.hpp"
 #include "menu_ui.hpp"
 #include "row_key_bindings.hpp"
@@ -247,6 +248,7 @@ struct TrainerPreferences {
     int longarm_carry_limit = 2;
     float noclip_speed = 35.0f;
     float freecam_speed = 30.0f;
+    int flight_keys = 0;           // FlightKeys: 0 = Auto
     bool save_protection = true;
     bool godmode = false;
     bool never_wanted = false;
@@ -340,6 +342,7 @@ struct MenuProfileData {
     p.freecam_speed = std::isfinite(p.freecam_speed)
         ? std::clamp(p.freecam_speed, 5.0f, 150.0f)
         : 30.0f;
+    p.flight_keys = static_cast<int>(sanitize_flight_keys(p.flight_keys));
     p.noclip_hotkey_vk = sanitize_quick_hotkey_vk(p.noclip_hotkey_vk);
     p.freecam_hotkey_vk = sanitize_quick_hotkey_vk(p.freecam_hotkey_vk);
     p.waypoint_tp_hotkey_vk = sanitize_quick_hotkey_vk(p.waypoint_tp_hotkey_vk);
@@ -1381,6 +1384,7 @@ public:
                       "    \"longarm_carry_limit\": %d,\n"
                       "    \"noclip_speed\": %.1f,\n"
                       "    \"freecam_speed\": %.1f,\n"
+                      "    \"flight_keys\": %d,\n"
                       "    \"save_protection\": %s,\n"
                       "    \"godmode\": %s,\n"
                       "    \"never_wanted\": %s,\n"
@@ -1419,6 +1423,7 @@ public:
                       pr.longarm_carry_limit,
                       static_cast<double>(pr.noclip_speed),
                       static_cast<double>(pr.freecam_speed),
+                      pr.flight_keys,
                       pr.save_protection ? "true" : "false",
                       pr.godmode ? "true" : "false",
                       pr.never_wanted ? "true" : "false",
@@ -1644,6 +1649,9 @@ public:
             }
             if (menu_settings_detail::find_json_number(tuning_obj, "freecam_speed", num)) {
                 (void)menu_settings_detail::try_double_to_float(num, parsed.prefs.freecam_speed);
+            }
+            if (menu_settings_detail::find_json_number(tuning_obj, "flight_keys", num)) {
+                (void)menu_settings_detail::try_double_to_int(num, parsed.prefs.flight_keys);
             }
             if (menu_settings_detail::find_json_bool(tuning_obj, "save_protection", bval)) {
                 parsed.prefs.save_protection = bval;

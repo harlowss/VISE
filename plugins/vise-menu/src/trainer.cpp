@@ -10,6 +10,7 @@
 #include "carry_spawner_logic.hpp"
 #include "movement_freedom_logic.hpp"
 #include "cash_amount_logic.hpp"
+#include "keyboard_layout.hpp"
 #include "leonida_landmarks.hpp"
 #include "scenario_catalog.hpp"
 #include "vehicle_catalog.hpp"
@@ -483,6 +484,23 @@ void delete_replaced_morph_ped(const natives::Invoker& inv, vise::NativeHandle p
         return overlay_in.key_down(vk);
     }
     return (GetAsyncKeyState(vk) & 0x8000) != 0;
+}
+
+// Flight Keys choice. Read by the script thread and written by the menu.
+std::atomic<int> g_flight_keys{static_cast<int>(FlightKeys::Auto)};
+
+// Virtual key of a flight key named by its US letter. Auto follows the layout of the window being
+// typed in ('W' is VK 'Z' on AZERTY).
+[[nodiscard]] int flight_vk(int us_vk) noexcept {
+    const HKL layout = GetKeyboardLayout(GetWindowThreadProcessId(GetForegroundWindow(), nullptr));
+    const FlightKeys keys = sanitize_flight_keys(g_flight_keys.load(std::memory_order_relaxed));
+    return flight_keys_vk(keys, us_vk, [layout](unsigned scan) noexcept {
+        return MapVirtualKeyExW(scan, MAPVK_VSC_TO_VK, layout);
+    });
+}
+
+[[nodiscard]] bool flight_key_down(int us_vk) noexcept {
+    return key_down(flight_vk(us_vk));
 }
 
 // Scarlett's GET_GAMEPLAY_CAM_ROT(2) returns Euler angles in RADIANS.
@@ -2764,7 +2782,7 @@ void Trainer::on_script_tick(double dt_seconds) {
         if (tick_self.noclip) {
             static constexpr int kNoclipVks[] = {'W', 'S', 'D', 'A', VK_SPACE, VK_CONTROL, VK_SHIFT, VK_MENU};
             for (const int vk : kNoclipVks) {
-                mark_vk(vk);
+                mark_vk(flight_vk(vk));
             }
         }
         if (tick_camera.freecam) {
@@ -2773,7 +2791,7 @@ void Trainer::on_script_tick(double dt_seconds) {
                 'W', 'S', 'D', 'A', VK_SPACE, 'E', VK_CONTROL, 'Q',
                 'X', 'Z', 'R', VK_SHIFT, VK_MENU, VK_RBUTTON};
             for (const int vk : kFreecamVks) {
-                mark_vk(vk);
+                mark_vk(flight_vk(vk));
             }
         }
         if (tick_self.low_gravity || tick_self.super_jump) {
@@ -2784,7 +2802,7 @@ void Trainer::on_script_tick(double dt_seconds) {
                 'W', 'A', 'S', 'D', VK_SPACE, VK_CONTROL, VK_LCONTROL,
                 VK_SHIFT, VK_LSHIFT, 'X', 'R'};
             for (const int vk : kAnimalVks) {
-                mark_vk(vk);
+                mark_vk(flight_vk(vk));
             }
         }
         if (tick_vehicle.horn_boost) {
@@ -3204,16 +3222,16 @@ void Trainer::apply_noclip_tick(vise::NativeHandle ped, double dt) {
     float speed_mult = 1.0f;
     const bool search_active = menu_search_active_.load(std::memory_order_acquire);
     if (!freecam_enabled && !search_active && is_game_foreground()) {
-        if (key_down('W')) {
+        if (flight_key_down('W')) {
             move.x += fwd.x; move.y += fwd.y; move.z += fwd.z;
         }
-        if (key_down('S')) {
+        if (flight_key_down('S')) {
             move.x -= fwd.x; move.y -= fwd.y; move.z -= fwd.z;
         }
-        if (key_down('D')) {
+        if (flight_key_down('D')) {
             move.x += right.x; move.y += right.y;
         }
-        if (key_down('A')) {
+        if (flight_key_down('A')) {
             move.x -= right.x; move.y -= right.y;
         }
         if (key_down(VK_SPACE)) {
@@ -3689,14 +3707,14 @@ void Trainer::apply_camera_tick(vise::NativeHandle ped, double dt) {
         if (look_left)  fin.look_yaw   += 1.0f;
         if (look_right) fin.look_yaw   -= 1.0f;
 
-        if (key_down('W')) fin.move_forward += 1.0f;
-        if (key_down('S')) fin.move_forward -= 1.0f;
-        if (key_down('D')) fin.move_right   += 1.0f;
-        if (key_down('A')) fin.move_right   -= 1.0f;
-        if (key_down(VK_SPACE) || key_down('E'))   fin.move_up += 1.0f;
-        if (key_down(VK_CONTROL) || key_down('Q')) fin.move_up -= 1.0f;
-        if (!menu_open && key_down('X')) fin.roll_input += 1.0f;
-        if (!menu_open && key_down('Z')) fin.roll_input -= 1.0f;
+        if (flight_key_down('W')) fin.move_forward += 1.0f;
+        if (flight_key_down('S')) fin.move_forward -= 1.0f;
+        if (flight_key_down('D')) fin.move_right   += 1.0f;
+        if (flight_key_down('A')) fin.move_right   -= 1.0f;
+        if (key_down(VK_SPACE) || flight_key_down('E'))   fin.move_up += 1.0f;
+        if (key_down(VK_CONTROL) || flight_key_down('Q')) fin.move_up -= 1.0f;
+        if (!menu_open && flight_key_down('X')) fin.roll_input += 1.0f;
+        if (!menu_open && flight_key_down('Z')) fin.roll_input -= 1.0f;
         if (key_down('R')) fin.reset_roll = true;
         fin.sprint = key_down(VK_SHIFT);
         fin.slow_mod = key_down(VK_MENU);
@@ -4686,6 +4704,24 @@ void Trainer::apply_self_tick(vise::NativeHandle ped, double dt) {
     apply_animal_controls_tick(ped, in_veh, st.noclip, freecam);
 }
 
+// One choice for noclip and freecam, shown on both pages.
+MenuRow Trainer::make_flight_keys_choice() {
+    std::vector<std::string> labels;
+    for (int i = 0; i < static_cast<int>(FlightKeys::Count); ++i) {
+        labels.emplace_back(flight_keys_label(static_cast<FlightKeys>(i)));
+    }
+    return make_choice(
+        "Flight Keys",
+        "Keyboard layout of the noclip and freecam movement keys. Auto follows your Windows keyboard.",
+        std::move(labels), g_flight_keys.load(std::memory_order_relaxed),
+        [this](int idx) {
+            const FlightKeys keys = sanitize_flight_keys(idx);
+            g_flight_keys.store(static_cast<int>(keys), std::memory_order_relaxed);
+            maybe_auto_save_profile();
+            notify(std::string("Flight Keys: ") + flight_keys_label(keys));
+        });
+}
+
 void Trainer::add_animal_control_rows(MenuPage& page) {
     bool enabled = false;
     {
@@ -4775,14 +4811,14 @@ void Trainer::apply_animal_controls_tick(vise::NativeHandle ped, bool in_vehicle
     }
 
     const bool fg = is_game_foreground() && !menu_open_.load(std::memory_order_acquire);
-    const bool key_w = fg && key_down('W');
-    const bool key_a = fg && key_down('A');
-    const bool key_s = fg && key_down('S');
-    const bool key_d = fg && key_down('D');
+    const bool key_w = fg && flight_key_down('W');
+    const bool key_a = fg && flight_key_down('A');
+    const bool key_s = fg && flight_key_down('S');
+    const bool key_d = fg && flight_key_down('D');
     const bool key_space = fg && key_down(VK_SPACE);
     const bool key_ctrl = fg && (key_down(VK_CONTROL) || key_down(VK_LCONTROL));
     const bool key_shift = fg && (key_down(VK_SHIFT) || key_down(VK_LSHIFT));
-    const bool key_land = fg && key_down('X');
+    const bool key_land = fg && flight_key_down('X');
     const bool key_attack = fg && key_down('R');
     const bool attack_pulse = animal_attack_pulse_.exchange(false, std::memory_order_acq_rel);
 
@@ -12487,6 +12523,7 @@ MenuProfileData Trainer::capture_profile_locked() const {
     prof.prefs.longarm_carry_limit = weapon_.longarm_carry_limit;
     prof.prefs.noclip_speed = self_.noclip_speed;
     prof.prefs.freecam_speed = camera_.speed;
+    prof.prefs.flight_keys = g_flight_keys.load(std::memory_order_relaxed);
     prof.prefs.save_protection = save_protection_enabled_;
     prof.prefs.godmode = self_.god_mode;
     prof.prefs.never_wanted = wanted_.never_wanted;
@@ -12730,6 +12767,7 @@ MenuSettings Trainer::load_settings() {
         weapon_.longarm_carry_limit = clean_prefs.longarm_carry_limit;
         self_.noclip_speed = clean_prefs.noclip_speed;
         camera_.speed = clean_prefs.freecam_speed;
+        g_flight_keys.store(clean_prefs.flight_keys, std::memory_order_relaxed);
         save_protection_enabled_ = clean_prefs.save_protection;
         // kRememberedRows: SAVE restores the stored value. ON and OFF are for the start, so
         // "Load Saved Settings" later in the game leaves those toggles alone.
@@ -12874,6 +12912,7 @@ void Trainer::reset_settings_to_defaults() {
         weapon_.longarm_carry_limit = default_prefs.longarm_carry_limit;
         self_.noclip_speed = default_prefs.noclip_speed;
         camera_.speed = default_prefs.freecam_speed;
+        g_flight_keys.store(default_prefs.flight_keys, std::memory_order_relaxed);
         save_protection_enabled_ = default_prefs.save_protection;
         self_.god_mode = default_prefs.godmode;
         wanted_.never_wanted = default_prefs.never_wanted;
@@ -13943,6 +13982,8 @@ MenuPage Trainer::build_self_page() {
             { std::lock_guard<std::mutex> lk(state_mutex_); self_.noclip_speed = std::clamp(v, 5.0f, 150.0f); }
             maybe_auto_save_profile();
         }));
+
+    p.rows.push_back(make_flight_keys_choice());
 
     p.rows.push_back(make_section("RECOVERY & CURRENCY (WALLET / BANK / STASH)"));
 
@@ -19331,6 +19372,8 @@ MenuPage Trainer::build_camera_page() {
         cst.freecam,
         [this](bool v) { set_freecam_enabled(v, false); }));
 
+    p.rows.push_back(make_flight_keys_choice());
+
     p.rows.push_back(make_float_slider(
         "Freecam Speed Scale",
         "Photo Mode flight speed multiplier (0.25x to 5.00x).",
@@ -19502,6 +19545,8 @@ MenuPage Trainer::build_camera_freecam_page() {
         "Smooth WASD + RMB mouse / gamepad stick flight. Space/E/RT up, Ctrl/Q/LT down, Z/X or LB/RB roll, Shift boost.",
         cst.freecam,
         [this](bool v) { set_freecam_enabled(v, true); }));
+
+    p.rows.push_back(make_flight_keys_choice());
 
     {
         std::vector<std::string> preset_labels;
