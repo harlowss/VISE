@@ -8,6 +8,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- **Flight Keys (`plugins/vise-menu/`):** a choice on the noclip and freecam pages between Auto (the Windows keyboard layout), WASD (QWERTY), ZQSD (AZERTY) and WASD (QWERTZ). Saved with the profile.
+
+### Fixed
+
+- **Noclip, Free-Cam and Animal Flight Keys on Non-QWERTY Keyboards (`plugins/vise-menu/`):** the movement keys follow the keyboard layout by default, so they are Z/Q/S/D on AZERTY and stay under the same fingers elsewhere.
+
 ## [1.2.6] - 2027-01-01
 
 [Full release notes](docs/releases/v1.2.6.md)
